@@ -1,0 +1,330 @@
+local player = game.Players.LocalPlayer
+local backpack = player:WaitForChild("Backpack")
+local UIS = game:GetService("UserInputService")
+
+local forceEquip = false
+local instantPP = false
+local espEnabled = false
+
+local allowedTools = {
+	["Medics"] = true,
+	["Medkit"] = true,
+	["Bandage"] = true
+}
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "WOWZHUB_GUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 240, 0, 190)
+frame.Position = UDim2.new(0.5, -120, 0.5, -95)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0,10)
+frameCorner.Parent = frame
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0.88,0.8,0.1,4)
+title.BackgroundTransparency = 1
+title.Text = "WOW ZHUB - aimero"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+-- FORCE EQUIP BUTTON
+local equipToggle = Instance.new("TextButton")
+equipToggle.Size = UDim2.new(0.9,0,0,40)
+equipToggle.Position = UDim2.new(0.05,0,0,40)
+equipToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+equipToggle.Text = "Force Equip : OFF"
+equipToggle.TextColor3 = Color3.new(1,1,1)
+equipToggle.TextScaled = true
+equipToggle.Font = Enum.Font.GothamBold
+equipToggle.Parent = frame
+
+local equipCorner = Instance.new("UICorner")
+equipCorner.CornerRadius = UDim.new(0,8)
+equipCorner.Parent = equipToggle
+
+-- INSTANT PP BUTTON
+local ppToggle = Instance.new("TextButton")
+ppToggle.Size = UDim2.new(0.9,0,0,40)
+ppToggle.Position = UDim2.new(0.05,0,0,90)
+ppToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+ppToggle.Text = "InstantPP : OFF"
+ppToggle.TextColor3 = Color3.new(1,1,1)
+ppToggle.TextScaled = true
+ppToggle.Font = Enum.Font.GothamBold
+ppToggle.Parent = frame
+
+local ppCorner = Instance.new("UICorner")
+ppCorner.CornerRadius = UDim.new(0,8)
+ppCorner.Parent = ppToggle
+
+-- ESP BUTTON
+local espToggle = Instance.new("TextButton")
+espToggle.Size = UDim2.new(0.9,0,0,40)
+espToggle.Position = UDim2.new(0.05,0,0,140)
+espToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+espToggle.Text = "ESP : OFF"
+espToggle.TextColor3 = Color3.new(1,1,1)
+espToggle.TextScaled = true
+espToggle.Font = Enum.Font.GothamBold
+espToggle.Parent = frame
+
+local espCorner = Instance.new("UICorner")
+espCorner.CornerRadius = UDim.new(0,8)
+espCorner.Parent = espToggle
+
+-- FORCE EQUIP
+local function equipTool(tool)
+	if not forceEquip then return end
+	
+	if tool:IsA("Tool") and allowedTools[tool.Name] then
+		local character = player.Character or player.CharacterAdded:Wait()
+
+		if tool.Parent ~= character then
+			tool.Parent = character
+		end
+	end
+end
+
+local function unequipTools()
+	local character = player.Character
+	if not character then return end
+
+	for _, tool in ipairs(character:GetChildren()) do
+		if tool:IsA("Tool") and allowedTools[tool.Name] then
+			tool.Parent = backpack
+		end
+	end
+end
+
+equipToggle.MouseButton1Click:Connect(function()
+	forceEquip = not forceEquip
+
+	if forceEquip then
+		equipToggle.Text = "Force Equip : ON"
+		equipToggle.BackgroundColor3 = Color3.fromRGB(0,120,0)
+
+		for _, tool in ipairs(backpack:GetChildren()) do
+			equipTool(tool)
+		end
+	else
+		equipToggle.Text = "Force Equip : OFF"
+		equipToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+
+		unequipTools()
+	end
+end)
+
+backpack.ChildAdded:Connect(function(tool)
+	task.wait(0.05)
+	equipTool(tool)
+end)
+
+local character = player.Character or player.CharacterAdded:Wait()
+
+character.ChildRemoved:Connect(function(child)
+	if not forceEquip then return end
+
+	if child:IsA("Tool") and allowedTools[child.Name] then
+		task.wait()
+
+		if child.Parent == backpack then
+			child.Parent = character
+		end
+	end
+end)
+
+-- INSTANT PP
+local originalPrompts = {}
+
+local function setInstant(prompt)
+	if prompt:IsA("ProximityPrompt") then
+		
+		if not originalPrompts[prompt] then
+			originalPrompts[prompt] = {
+				HoldDuration = prompt.HoldDuration,
+				RequiresLineOfSight = prompt.RequiresLineOfSight
+			}
+		end
+
+		prompt.HoldDuration = 0
+		prompt.RequiresLineOfSight = false
+	end
+end
+
+local function restorePrompt(prompt)
+	if prompt:IsA("ProximityPrompt") and originalPrompts[prompt] then
+		prompt.HoldDuration = originalPrompts[prompt].HoldDuration
+		prompt.RequiresLineOfSight = originalPrompts[prompt].RequiresLineOfSight
+	end
+end
+
+ppToggle.MouseButton1Click:Connect(function()
+	instantPP = not instantPP
+
+	if instantPP then
+		ppToggle.Text = "InstantPP : ON"
+		ppToggle.BackgroundColor3 = Color3.fromRGB(0,120,0)
+
+		for _, v in ipairs(workspace:GetDescendants()) do
+			setInstant(v)
+		end
+
+	else
+		ppToggle.Text = "InstantPP : OFF"
+		ppToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+
+		for _, v in ipairs(workspace:GetDescendants()) do
+			restorePrompt(v)
+		end
+	end
+end)
+
+workspace.DescendantAdded:Connect(function(v)
+	task.wait()
+
+	if instantPP then
+		setInstant(v)
+	end
+end)
+task.spawn(function()
+	while true do
+		if instantPP then
+			for _, v in ipairs(workspace:GetDescendants()) do
+				setInstant(v)
+			end
+		end
+
+		task.wait(0.3)
+	end
+end)
+-- ESP
+local ESP_ITEMS = {
+	["Medkit"] = true,
+	["Bandage"] = true
+}
+
+local function addESP(obj)
+	if ESP_ITEMS[obj.Name] then
+
+		if not obj:FindFirstChild("WOWZHUB_HIGHLIGHT") then
+			local h = Instance.new("Highlight")
+			h.Name = "WOWZHUB_HIGHLIGHT"
+			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			h.FillTransparency = 0.4
+			h.FillColor = Color3.fromRGB(1,255,255)
+			h.OutlineTransparency = 0
+			h.OutlineColor = Color3.fromRGB(0,255,255)
+			h.Parent = obj
+		end
+
+		local part = obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart")
+
+		if part and not part:FindFirstChild("WOWZHUB_NAME") then
+			local billboard = Instance.new("BillboardGui")
+			billboard.Name = "WOWZHUB_NAME"
+			billboard.Size = UDim2.new(0,50,0,80)
+			billboard.AlwaysOnTop = true
+			billboard.StudsOffset = Vector3.new(0,4,0)
+			billboard.MaxDistance = 999999
+			billboard.Parent = part
+
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.new(1,0,1,0)
+			text.BackgroundTransparency = 1
+			text.Text = obj.Name
+			text.TextColor3 = Color3.new(0,255,255)
+			text.TextStrokeTransparency = 0
+			text.TextScaled = true
+			text.Font = Enum.Font.GothamBold
+			text.Parent = billboard
+		end
+	end
+end
+
+local function removeESP(obj)
+	local h = obj:FindFirstChild("WOWZHUB_HIGHLIGHT")
+
+	if h then
+		h:Destroy()
+	end
+
+	local part = obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart")
+
+	if part then
+		local b = part:FindFirstChild("WOWZHUB_NAME")
+
+		if b then
+			b:Destroy()
+		end
+	end
+end
+
+espToggle.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+
+	if espEnabled then
+		espToggle.Text = "ESP : ON"
+		espToggle.BackgroundColor3 = Color3.fromRGB(0,120,0)
+
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			addESP(obj)
+		end
+
+	else
+		espToggle.Text = "ESP : OFF"
+		espToggle.BackgroundColor3 = Color3.fromRGB(90,0,0)
+
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			removeESP(obj)
+		end
+	end
+end)
+
+workspace.DescendantAdded:Connect(function(obj)
+	task.wait()
+
+	if espEnabled then
+		addESP(obj)
+	end
+end)
+
+-- H = SHOW / HIDE
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+
+	if input.KeyCode == Enum.KeyCode.H then
+		frame.Visible = not frame.Visible
+	end
+end)
+
+-- X BUTTON
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0,25,0,25)
+closeButton.Position = UDim2.new(1,-30,0,5)
+closeButton.BackgroundColor3 = Color3.fromRGB(120,0,0)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1,1,1)
+closeButton.TextScaled = true
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = frame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0,6)
+closeCorner.Parent = closeButton
+closeButton.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
